@@ -8,7 +8,7 @@ public struct Entry: Codable, Identifiable, Equatable {
     public var date: Date
     public var category: String
     public var kind: Kind
-    public enum Kind: String, Codable, CaseIterable { case expense = "지출", income = "수입", refund = "환불" }
+    public enum Kind: String, Codable, CaseIterable { case expense = "지출", income = "수입", refund = "환불", pendingIn = "입금", pendingOut = "출금", transfer = "이체" }
     public init(merchant: String, amount: Decimal, currency: String = "KRW", date: Date = Date(), category: String = "미분류", kind: Kind = .expense) {
         self.merchant = merchant; self.amount = amount; self.currency = currency; self.date = date; self.category = category; self.kind = kind
     }
