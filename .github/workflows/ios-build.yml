@@ -30,8 +30,18 @@ jobs:
         run: swift test
       - name: Generate Xcode project
         run: |
-          brew install xcodegen
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
           xcodegen generate
+      - name: Build and verify unsigned iPhone and iPad IPA
+        run: bash scripts/build_device.sh
+      - name: Upload unsigned device IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: MoneyApp-device-unsigned
+          path: |
+            MoneyApp-unsigned.ipa
+            MoneyApp-unsigned.ipa.sha256
+          if-no-files-found: error
       - name: Build simulator app
         run: |
           set -o pipefail

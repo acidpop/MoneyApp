@@ -29,3 +29,14 @@ iOS 26 이상용 독립 가계부입니다. 앱 내부 SwiftData에 거래와 �
 - iOS Build 하나로 테스트와 화면 캡처를 진행합니다. PR과 main 푸시에서 자동 실행하며, 수동 실행 시 macos-26-intel 또는 macos-26을 선택합니다. MoneyApp-preview에 iPhone과 iPad 캡처를 저장합니다. 가상 데이터는 Debug 시뮬레이터의 --preview-screen에서만 메모리에 생성합니다.
 - 시뮬레이터 ZIP은 실제 iPhone에 설치할 수 없습니다. 기기 설치 시 예시 Bundle ID와 서명을 변경하세요. 기존 설치 데이터 이전에는 같은 앱 식별자가 필요합니다.
 - 실기기에서 기기 모델 활성·비활성, 단축어 동작 검색, 잠금 상태의 자동화, 재실행 후 데이터 유지 여부를 확인하세요. CI에서는 실제 Apple Intelligence 추론 품질과 잠금 동작을 검증하지 않습니다.
+
+## 실기기 테스트용 IPA
+
+GitHub Actions → iOS Build → Artifacts → MoneyApp-device-unsigned를 선택합니다.
+다운로드한 ZIP만 풀면 MoneyApp-unsigned.ipa와 SHA-256 비교 파일이 나옵니다.
+Windows에서는 PowerShell에서 `Get-FileHash .\MoneyApp-unsigned.ipa`로 비교할 수 있습니다.
+
+IPA는 iOS·iPadOS 26 이상 arm64 실기기용입니다. 설치 전에 로컬에서 서명해야 합니다.
+Windows에서 Sideloadly 등을 사용하는 경우 본인이 빌드한 IPA를 선택하고 연결한 기기에 각각 서명·설치합니다.
+Apple 계정 정보나 인증서, 개인 키를 저장소에 올리지 마세요. 기존 앱 업데이트 시 동일 계정과 앱 식별자를 유지하세요.
+실제 거래를 넣기 전 예시 알림으로 등록, 재실행, 단축어 동작을 확인하세요. 기기별 저장소는 서로 독립적입니다.
