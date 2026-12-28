@@ -34,7 +34,10 @@ enum Finance {
     }
     static func parse(_ input: String, at now: Date) -> Entry? {
         let s = input.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
-        guard !ignore(s), groups("예정|거절|실패|한도 안내",s) == nil else { return nil }
+        guard !ignore(s), groups("예정|거절|실패|한도 안내|이벤트|이상 시|광고",s) == nil else { return nil }
+        // Multiple notifications require separate event identifiers.
+        if let markers = try? NSRegularExpression(pattern:#"(?:승인|취소|입금\]?|출금\]?)\s*(?:[^\s]+님\s*)?[\d,.]+\s*(?:원|\(USD\)|USD)"#),
+           markers.numberOfMatches(in:s,range:NSRange(s.startIndex...,in:s)) > 1 { return nil }
         var date = now
         let stamp = #"(?:(\d{4})[./-])?(\d{1,2})/(\d{1,2})\s+(\d{1,2}):(\d{2})"#
         if let d = groups(stamp,s) {
@@ -48,8 +51,8 @@ enum Finance {
                 date = prev
             }
         }
-        if let b = groups(#"(?:^|\s|\[)(입금|출금)\]?\s*([\d,]+)원\s+(.+?)(?=\s*(?:잔액|->|\d{2,}-[\d*-]+|\d{1,2}/\d{1,2}|$))"#,s),
-           let amount = number(b[2],"KRW"), !b[3].hasPrefix("잔액") {
+        if let b = groups(#"(?:^|\s|\[)(입금|출금)\]?\s*([\d,]+)원\s+(.+?)(?=\s*(?:잔액|->|$)|\s+(?:[\d*]{2,}-[\d*-]+|(?:\d{4}[./-])?\d{1,2}/\d{1,2}))"#,s),
+           let amount = number(b[2],"KRW"), groups(#"^(?:잔액|[\d*]{2,}-[\d*-]+|\d{1,2}/\d{1,2}|->)"#,b[3]) == nil {
             let incoming = b[1] == "입금"
             var kind: Entry.Kind = incoming ? .pendingIn : .pendingOut
             var category = "미분류"

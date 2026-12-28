@@ -35,6 +35,11 @@ final class ImportTests: XCTestCase {
         XCTAssertEqual(Finance.parse("출금 1원 테스트 잔액 42원",at:now)?.kind,.pendingOut)
         XCTAssertEqual(Finance.parse("입금 1원\n테스트 -> 입출금통장(0000)\n잔액 100원",at:now)?.date,now)
     }
+    func testAmbiguousText() {
+        for raw in ["[입금] 10원 000-00**-** 12/23 22:20 / 잔액 45,962원", "이벤트 입금 100원 이상 시 혜택", "입금 10원 잔액 100원", "승인 11.00(EUR) 12/20 10:00 APPLE", "출금 1원 예시 잔액 10원\n출금 1원 예시 잔액 9원", "승인 100원 02/30 10:00 테스트"] {
+            XCTAssertNil(Finance.parse(raw,at:now),raw)
+        }
+    }
     func testSkip() {
         XCTAssertTrue(Finance.ignore("[2026-12-25 18:00:21][test][MAJOR][카드 정상]"))
         XCTAssertTrue(Finance.ignore("결제 수단: 카드 간편결제"))
