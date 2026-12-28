@@ -26,6 +26,6 @@ iOS 26 이상용 독립 가계부입니다. 앱 내부 SwiftData에 거래와 �
 
 - Swift 5.9 이상에서 swift test로 Core를 검사합니다.
 - GitHub Actions의 iOS Build는 XcodeGen 프로젝트를 생성하고 시뮬레이터 빌드 후 SwiftData 이전, 삭제, 중복 처리, App Intent 호출을 XCTest로 검사합니다.
-- iOS Preview는 수동으로 실행할 수 있습니다. MoneyApp-preview에 iPhone과 iPad 캡처를 저장합니다. 가상 데이터는 Debug 시뮬레이터의 --preview-screen에서만 메모리에 생성합니다.
+- iOS Build 하나로 테스트와 화면 캡처를 진행합니다. PR과 main 푸시에서 자동 실행하며, 수동 실행 시 macos-26-intel 또는 macos-26을 선택합니다. MoneyApp-preview에 iPhone과 iPad 캡처를 저장합니다. 가상 데이터는 Debug 시뮬레이터의 --preview-screen에서만 메모리에 생성합니다.
 - 시뮬레이터 ZIP은 실제 iPhone에 설치할 수 없습니다. 기기 설치 시 예시 Bundle ID와 서명을 변경하세요. 기존 설치 데이터 이전에는 같은 앱 식별자가 필요합니다.
 - 실기기에서 기기 모델 활성·비활성, 단축어 동작 검색, 잠금 상태의 자동화, 재실행 후 데이터 유지 여부를 확인하세요. CI에서는 실제 Apple Intelligence 추론 품질과 잠금 동작을 검증하지 않습니다.
