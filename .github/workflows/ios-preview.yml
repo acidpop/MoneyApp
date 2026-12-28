@@ -39,14 +39,16 @@ jobs:
             DEVICE=$(choose_device "$1")
             xcrun simctl boot "$DEVICE" || true
             xcrun simctl bootstatus "$DEVICE" -b
-            xcrun simctl status_bar "$DEVICE" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100
+            xcrun simctl status_bar "$DEVICE" override --time "9:41" || echo "Using native status bar"
             xcrun simctl install "$DEVICE" "$APP"
           }
           capture() {
             xcrun simctl terminate "$DEVICE" "$BUNDLE" || true
-            xcrun simctl launch "$DEVICE" "$BUNDLE" -AppleLanguages '(ko)' -AppleLocale ko_KR --preview-screen "$1"
+            launch=$(xcrun simctl launch "$DEVICE" "$BUNDLE" -AppleLanguages '(ko)' -AppleLocale ko_KR --preview-screen "$1")
+            echo "$launch"
+            pid=${launch##* }
             sleep 5
-            xcrun simctl spawn "$DEVICE" launchctl list | grep -F "$BUNDLE" | awk '$1 ~ /^[0-9]+$/ { seen=1 } END { exit !seen }'
+            kill -0 "$pid" || { echo "App exited before capture: $1"; exit 1; }
             xcrun simctl io "$DEVICE" screenshot "screenshots/$2.png"
           }
           boot_device iPhone
