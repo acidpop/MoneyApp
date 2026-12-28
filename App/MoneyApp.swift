@@ -6,17 +6,38 @@ import Charts
     var body: some Scene { WindowGroup { RootView() } }
 }
 
+private enum PreviewMode {
+    static var screen: String? {
+        #if DEBUG && targetEnvironment(simulator)
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "--preview-screen"), i + 1 < args.count {
+            return args[i + 1]
+        }
+        #endif
+        return nil
+    }
+}
+
 @MainActor final class Store: ObservableObject {
     @Published private(set) var rows: [Entry] = []
     @Published var error: String?
     private let url = URL.applicationSupportDirectory.appending(path: "ledger.json")
     private var readable = true
     init() {
+        if PreviewMode.screen != nil {
+            let cal = Calendar.current
+            let start = cal.dateInterval(of: .month, for: Date())?.start ?? Date()
+            rows = [("이디야커피", 4500, "카페"), ("편의점", 8200, "편의점"), ("마트", 58300, "쇼핑"), ("점심 식사", 12500, "식비"), ("충전소", 18000, "교통")].enumerated().map { i, item in
+                Entry(merchant: item.0, amount: Decimal(item.1), date: cal.date(byAdding: .day, value: i, to: start) ?? start, category: item.2)
+            }
+            return
+        }
         do { rows = try JSONDecoder().decode([Entry].self, from: Data(contentsOf: url)) }
         catch let e as NSError where e.domain == NSCocoaErrorDomain && e.code == NSFileReadNoSuchFileError { }
         catch { readable = false; self.error = "저장 데이터 읽기 실패: \(error.localizedDescription)" }
     }
     func save(_ next: [Entry]) -> Bool {
+        if PreviewMode.screen != nil { rows = next; return true }
         guard readable else { error = "기존 데이터 보호를 위해 저장을 중단했습니다."; return false }
         do {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -28,12 +49,13 @@ import Charts
 struct RootView: View {
     @StateObject private var store = Store()
     @State private var add = false
+    @State private var selectedTab = 0
     @State private var currency = "KRW"
     @State private var month = Date()
     @AppStorage("theme") private var theme = "system"
     var monthly: [Entry] { Ledger.month(store.rows, date: month) }
     var body: some View {
-        TabView {
+        TabView(selection: $selectedTab) {
             NavigationStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
@@ -57,7 +79,7 @@ struct RootView: View {
                         }
                     }.padding()
                 }.navigationTitle("어따씀").toolbar { Button { add = true } label: { Image(systemName: "plus.circle.fill") } }
-            }.tabItem { Label("대시보드", systemImage: "chart.bar.xaxis") }
+            }.tabItem { Label("대시보드", systemImage: "chart.bar.xaxis") }.tag(0)
             NavigationStack {
                 List {
                     ForEach(store.rows.sorted { $0.date > $1.date }) { row in
@@ -66,9 +88,17 @@ struct RootView: View {
                         let sorted = store.rows.sorted { $0.date > $1.date }; let ids = Set(offsets.map { sorted[$0].id }); _ = store.save(store.rows.filter { !ids.contains($0.id) })
                     }
                 }.navigationTitle("거래 내역").toolbar { Button { add = true } label: { Image(systemName: "plus") } }
-            }.tabItem { Label("거래", systemImage: "list.bullet.rectangle") }
-            NavigationStack { Form { Picker("테마", selection: $theme) { Text("시스템").tag("system"); Text("라이트").tag("light"); Text("다크").tag("dark") }; Text("로컬 개발용 MVP · 서버 미사용") } .navigationTitle("설정") }.tabItem { Label("설정", systemImage: "gearshape") }
-        }.preferredColorScheme(theme == "light" ? .light : theme == "dark" ? .dark : nil)
+            }.tabItem { Label("거래", systemImage: "list.bullet.rectangle") }.tag(1)
+            NavigationStack { Form { Picker("테마", selection: $theme) { Text("시스템").tag("system"); Text("라이트").tag("light"); Text("다크").tag("dark") }; Text("로컬 개발용 MVP · 서버 미사용") } .navigationTitle("설정") }.tabItem { Label("설정", systemImage: "gearshape") }.tag(2)
+        }.preferredColorScheme(PreviewMode.screen == "dark" ? .dark : PreviewMode.screen != nil ? .light : theme == "light" ? .light : theme == "dark" ? .dark : nil)
+        .onAppear {
+            switch PreviewMode.screen {
+            case "transactions": selectedTab = 1
+            case "settings": selectedTab = 2
+            case "add": selectedTab = 0; add = true
+            default: break
+            }
+        }
         .sheet(isPresented: $add) { AddView(store: store) }
         .alert("저장 오류", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) { Button("확인") { store.error = nil } } message: { Text(store.error ?? "") }
     }
