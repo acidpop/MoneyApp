@@ -14,7 +14,9 @@ app="$work/Payload/MoneyApp.app"
 ditto "$work/build/Build/Products/Release-iphoneos/MoneyApp.app" "$app"
 binary="$app/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
 test -x "$binary"
-xcrun lipo -verify_arch arm64 "$binary"
+archs=$(xcrun lipo -archs "$binary")
+echo "Device architectures: $archs"
+[[ " $archs " == *" arm64 "* ]] || { echo "Missing arm64"; exit 1; }
 xcrun vtool -show-build "$binary" | tee "$work/platform.txt"
 grep -Eiq 'platform[[:space:]]+IOS[[:space:]]*$' "$work/platform.txt"
 (cd "$work" && zip -qry MoneyApp-unsigned.ipa Payload)
