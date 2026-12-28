@@ -83,3 +83,6 @@
 "shortcut.title" = "어따씀 거래 등록";
 "shortcut.event" = "이벤트 UUID (선택)";
 "shortcut.invalidUUID" = "UUID 형식 오류";
+"inbox.reclassify" = "원문으로 다시 분류";
+"inbox.noSuggestion" = "분류 근거가 부족해 기존 값을 유지했어요.";
+"inbox.previewSuggestion" = "사용처·종류·카테고리를 확인하고 저장하세요. 금액과 일시는 유지했어요.";

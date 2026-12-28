@@ -34,6 +34,21 @@ struct Editor: View {
                                 }
                             }
                         } else {
+                            Button(String(localized: "inbox.reclassify")) {
+                                busy = true
+                                Task { @MainActor in
+                                    defer { busy = false }
+                                    guard let next = await db.analyze(raw, at: item.received),
+                                          next.category != "미분류" else {
+                                        message = String(localized: "inbox.noSuggestion")
+                                        return
+                                    }
+                                    row.merchant = next.merchant
+                                    row.category = next.category
+                                    row.kind = next.kind
+                                    message = String(localized: "inbox.previewSuggestion")
+                                }
+                            }
                             Button(String(localized: "inbox.deleteRaw"),role:.destructive) {
                                 item.raw = nil
                                 commit()

@@ -80,15 +80,19 @@ import Foundation
         try save()
         return try await retry(r)
     }
+    func analyze(_ raw: String, at received: Date) async -> Entry? {
+        guard var entry = Finance.parse(raw, at: received), Ledger.valid(entry) else { return nil }
+        if Finance.canClassify(entry), let category = await OnDevice.classify(entry.merchant) {
+            entry.category = category
+        }
+        return entry
+    }
+
     func retry(_ r: Record) async throws -> String {
         let id = r.key
         guard let raw = r.raw, r.type.isEmpty, processing.insert(id).inserted else { return String(localized: "status.processing") }
         defer { processing.remove(id) }
-        guard var entry = Finance.parse(raw, at:r.received), Ledger.valid(entry) else { return String(localized: "status.review") }
-        if entry.category == "미분류", [.expense, .refund].contains(entry.kind),
-           !["네이버페이","카카오페이","토스페이"].contains(entry.merchant) {
-            entry.category = await OnDevice.classify(entry.merchant) ?? "미분류"
-        }
+        guard let entry = await analyze(raw, at: r.received) else { return String(localized: "status.review") }
         guard let current = try record(id), current.type.isEmpty, current.raw == raw else { return String(localized: "status.changed") }
         current.apply(entry)
         try save()
