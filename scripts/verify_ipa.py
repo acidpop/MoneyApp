@@ -10,6 +10,8 @@ def verify(path):
         files = set(archive.namelist())
         if archive.testzip() or any(not f.startswith("Payload/") or ".." in f.split("/") for f in files):
             raise ValueError("Corrupt or unexpected archive layout")
+        if not archive.getinfo(prefix + "ko.lproj/Localizable.strings").file_size:
+            raise ValueError("Missing Korean strings")
         info = plistlib.loads(archive.read(prefix + "Info.plist"))
         executable = prefix + info["CFBundleExecutable"]
         if archive.getinfo(executable).file_size == 0:

@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      ipa_only:
+        description: "IPA만 생성 (테스트·시뮬레이터·캡처 생략)"
+        type: boolean
+        default: false
       runner:
         description: macOS runner
         type: choice
@@ -21,12 +25,25 @@ jobs:
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Select build mode
+        id: plan
+        env:
+          BEFORE: ${{ github.event.before }}
+          IPA_ONLY: ${{ inputs.ipa_only }}
+        run: bash scripts/build_mode.sh
+      - name: Validate localized resources
+        run: |
+          plutil -lint App/Resources/*.lproj/Localizable.strings
+          python3 scripts/check_strings.py
       - name: Select Xcode with iOS 26 or newer SDK
         run: |
           uname -m
           xcodebuild -version
           xcodebuild -showsdks
       - name: Core tests
+        if: steps.plan.outputs.mode == 'full'
         run: swift test
       - name: Generate Xcode project
         run: |
@@ -43,10 +60,12 @@ jobs:
             MoneyApp-unsigned.ipa.sha256
           if-no-files-found: error
       - name: Build simulator app
+        if: steps.plan.outputs.mode == 'full'
         run: |
           set -o pipefail
           xcodebuild -project MoneyApp.xcodeproj -scheme MoneyApp -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tee build.log
       - name: SwiftData and App Intent integration tests
+        if: steps.plan.outputs.mode == 'full'
         run: |
           set -eo pipefail
           DEVICE=$(xcrun simctl list devices available -j | python3 -c 'import json,sys
@@ -54,19 +73,22 @@ jobs:
           print(next(d["udid"] for r in sorted(devices, reverse=True) if "iOS-" in r and int(r.split("iOS-")[1].split("-")[0]) >= 26 for d in devices[r] if d["name"].startswith("iPhone")))')
           xcodebuild -project MoneyApp.xcodeproj -scheme MoneyApp -configuration Debug -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath build -parallel-testing-enabled NO test | tee -a build.log
       - name: Upload build log
-        if: always()
+        if: always() && steps.plan.outputs.mode == 'full'
         uses: actions/upload-artifact@v4
         with:
           name: build-log
           path: build.log
           if-no-files-found: ignore
       - name: Package simulator app
+        if: steps.plan.outputs.mode == 'full'
         run: ditto -c -k --keepParent build/Build/Products/Debug-iphonesimulator/MoneyApp.app MoneyApp-simulator.zip
       - uses: actions/upload-artifact@v4
+        if: steps.plan.outputs.mode == 'full'
         with:
           name: MoneyApp-simulator
           path: MoneyApp-simulator.zip
       - name: Capture iPhone and iPad previews
+        if: steps.plan.outputs.mode == 'full'
         run: |
           set -euo pipefail
           mkdir -p screenshots
@@ -113,7 +135,7 @@ jobs:
           capture calendar 09-ipad-calendar
           test "$(find screenshots -name '*.png' -size +0c | wc -l)" -eq 9
       - name: Upload previews and logs
-        if: always()
+        if: always() && steps.plan.outputs.mode == 'full'
         uses: actions/upload-artifact@v4
         with:
           name: MoneyApp-preview
@@ -122,6 +144,6 @@ jobs:
             build.log
           if-no-files-found: ignore
       - name: Shut down simulators
-        if: always()
+        if: always() && steps.plan.outputs.mode == 'full'
         run: xcrun simctl shutdown all
 

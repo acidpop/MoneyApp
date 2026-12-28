@@ -20,10 +20,10 @@ struct Editor: View {
         NavigationStack {
             Form {
                 if let item, let raw = item.raw {
-                    Section("알림 원문") {
+                    Section(String(localized: "inbox.raw")) {
                         Text(raw).font(.callout).textSelection(.enabled)
                         if item.type.isEmpty {
-                            Button("다시 분석") {
+                            Button(String(localized: "inbox.retry")) {
                                 busy = true
                                 Task {
                                     defer { busy = false }
@@ -34,46 +34,46 @@ struct Editor: View {
                                 }
                             }
                         } else {
-                            Button("원문만 삭제",role:.destructive) {
+                            Button(String(localized: "inbox.deleteRaw"),role:.destructive) {
                                 item.raw = nil
                                 commit()
                             }
                         }
                     }
                 }
-                TextField("사용처 또는 상대방",text:$row.merchant)
-                Picker("종류",selection:$row.kind) {
-                    ForEach(Entry.Kind.allCases,id:\.self) { Text($0.rawValue).tag($0) }
+                TextField(String(localized: "editor.merchant"),text:$row.merchant)
+                Picker(String(localized: "editor.kind"),selection:$row.kind) {
+                    ForEach(Entry.Kind.allCases,id:\.self) { Text($0.displayName).tag($0) }
                 }
-                Picker("통화",selection:$row.currency) {
-                    Text("원화").tag("KRW")
-                    Text("미국 달러").tag("USD")
+                Picker(String(localized: "currency.title"),selection:$row.currency) {
+                    Text(String(localized: "currency.krw")).tag("KRW")
+                    Text(String(localized: "currency.usd")).tag("USD")
                 }.pickerStyle(.segmented)
-                TextField("금액",text:$amount).keyboardType(.decimalPad)
+                TextField(String(localized: "editor.amount"),text:$amount).keyboardType(.decimalPad)
                 if !amount.isEmpty && Finance.number(amount,row.currency) == nil {
-                    Text(row.currency == "USD" ? "소수점 둘째 자리까지 입력하세요." : "양의 정수로 입력하세요.").foregroundStyle(.orange)
+                    Text(row.currency == "USD" ? String(localized: "editor.usdHint") : String(localized: "editor.krwHint")).foregroundStyle(.orange)
                 }
-                DatePicker("거래 일시",selection:$row.date)
+                DatePicker(String(localized: "editor.date"),selection:$row.date)
                 HStack {
-                    TextField("카테고리",text:$row.category)
-                    Menu("선택") {
+                    TextField(String(localized: "editor.category"),text:$row.category)
+                    Menu(String(localized: "editor.select")) {
                         ForEach(Finance.categories,id:\.self) { name in Button(name) { row.category = name } }
                     }
                 }
                 if !message.isEmpty { Text(message).foregroundStyle(.orange) }
                 if let item {
-                    Button(item.type.isEmpty ? "알림 삭제" : "거래 삭제",role:.destructive) { confirm = true }
-                        .confirmationDialog("연결된 원문과 거래를 삭제할까요?",isPresented:$confirm,titleVisibility:.visible) {
-                            Button("삭제",role:.destructive) { db.context.delete(item); commit() }
+                    Button(item.type.isEmpty ? String(localized: "inbox.delete") : String(localized: "editor.delete"),role:.destructive) { confirm = true }
+                        .confirmationDialog(String(localized: "editor.confirmDelete"),isPresented:$confirm,titleVisibility:.visible) {
+                            Button(String(localized: "action.delete"),role:.destructive) { db.context.delete(item); commit() }
                         }
                 }
             }
-            .navigationTitle(item?.entry == nil ? "거래 등록" : "거래 수정")
+            .navigationTitle(item?.entry == nil ? String(localized: "editor.new") : String(localized: "editor.edit"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement:.cancellationAction) { Button("취소") { dismiss() } }
+                ToolbarItem(placement:.cancellationAction) { Button(String(localized: "action.cancel")) { dismiss() } }
                 ToolbarItem(placement:.confirmationAction) {
-                    Button("저장") {
+                    Button(String(localized: "action.save")) {
                         guard let n = Finance.number(amount,row.currency) else { return }
                         row.amount = n
                         row.merchant = row.merchant.trimmingCharacters(in:.whitespacesAndNewlines)

@@ -1,5 +1,6 @@
 name: MoneyApp
 options:
+  developmentLanguage: ko
   deploymentTarget:
     iOS: '26.0'
 targets:

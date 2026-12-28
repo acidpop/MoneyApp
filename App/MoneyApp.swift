@@ -24,7 +24,7 @@ import SwiftData
             switch storage {
             case .success(let db): RootView(db:db).modelContainer(db.container)
             case .failure(let error):
-                ContentUnavailableView("가계부를 열 수 없어요",systemImage:"externaldrive.badge.exclamationmark",description:Text(error.localizedDescription))
+                ContentUnavailableView(String(localized: "storage.error"),systemImage:"externaldrive.badge.exclamationmark",description:Text(error.localizedDescription))
             }
         }
     }
@@ -42,7 +42,21 @@ private enum PreviewMode {
 }
 
 func price(_ n: Decimal, _ unit: String) -> String {
-    unit == "USD" ? "$" + n.formatted(.number.precision(.fractionLength(2))) : n.formatted(.number) + "원"
+    let value = unit == "USD" ? n.formatted(.number.precision(.fractionLength(2))) : n.formatted(.number)
+    return String.localizedStringWithFormat(unit == "USD" ? String(localized: "money.usd") : String(localized: "money.krw"), value)
+}
+
+extension Entry.Kind {
+    var displayName: String {
+        switch self {
+        case .expense: return String(localized: "kind.expense")
+        case .income: return String(localized: "kind.income")
+        case .refund: return String(localized: "kind.refund")
+        case .pendingIn: return String(localized: "kind.pendingIn")
+        case .pendingOut: return String(localized: "kind.pendingOut")
+        case .transfer: return String(localized: "kind.transfer")
+        }
+    }
 }
 
 struct Draft: Identifiable {
@@ -79,42 +93,42 @@ struct RootView: View {
     var body: some View {
         TabView(selection:$tab) {
             NavigationStack {
-                Report(rows:rows).navigationTitle("어따씀").toolbar { add }
-            }.tabItem { Label("홈",systemImage:"chart.bar.fill") }.tag(0)
+                Report(rows:rows).navigationTitle(String(localized: "app.title")).toolbar { add }
+            }.tabItem { Label(String(localized: "tab.home"),systemImage:"chart.bar.fill") }.tag(0)
             NavigationStack {
                 List(filtered) { item in
                     Button { draft = Draft(item) } label: {
                         if let row = item.entry { TransactionLine(row:row) }
                     }.buttonStyle(.plain)
                 }
-                .overlay { if filtered.isEmpty { ContentUnavailableView("거래가 없어요",systemImage:"tray") } }
-                .searchable(text:$search,prompt:"사용처, 분류, 거래 종류")
-                .navigationTitle("거래 내역").toolbar { add }
-            }.tabItem { Label("거래",systemImage:"list.bullet.rectangle") }.tag(1)
+                .overlay { if filtered.isEmpty { ContentUnavailableView(String(localized: "transactions.empty"),systemImage:"tray") } }
+                .searchable(text:$search,prompt:String(localized: "transactions.search"))
+                .navigationTitle(String(localized: "transactions.title")).toolbar { add }
+            }.tabItem { Label(String(localized: "tab.transactions"),systemImage:"list.bullet.rectangle") }.tag(1)
             NavigationStack {
-                MonthView(rows:rows,limit:limit).navigationTitle("소비 달력").toolbar { add }
-            }.tabItem { Label("달력",systemImage:"calendar") }.tag(2)
-            NavigationStack { inboxView.navigationTitle("수신함") }
-                .tabItem { Label("수신함",systemImage:"tray") }.tag(3)
+                MonthView(rows:rows,limit:limit).navigationTitle(String(localized: "calendar.title")).toolbar { add }
+            }.tabItem { Label(String(localized: "tab.calendar"),systemImage:"calendar") }.tag(2)
+            NavigationStack { inboxView.navigationTitle(String(localized: "inbox.title")) }
+                .tabItem { Label(String(localized: "inbox.title"),systemImage:"tray") }.tag(3)
             NavigationStack {
                 Form {
-                    Picker("테마",selection:$theme) {
-                        Text("시스템").tag("system")
-                        Text("라이트").tag("light")
-                        Text("다크").tag("dark")
+                    Picker(String(localized: "settings.theme"),selection:$theme) {
+                        Text(String(localized: "theme.system")).tag("system")
+                        Text(String(localized: "theme.light")).tag("light")
+                        Text(String(localized: "theme.dark")).tag("dark")
                     }.pickerStyle(.segmented)
-                    Picker("날짜별 표시",selection:$limit) {
-                        ForEach(2...5,id:\.self) { Text("\($0)개").tag($0) }
-                        Text("전체").tag(0)
+                    Picker(String(localized: "calendar.limit"),selection:$limit) {
+                        ForEach(2...5,id:\.self) { Text(String.localizedStringWithFormat(String(localized: "calendar.count"), Int64($0))).tag($0) }
+                        Text(String(localized: "calendar.all")).tag(0)
                     }
-                    Section("알림 분석") {
+                    Section(String(localized: "settings.analysis")) {
                         Toggle("Apple Intelligence",isOn:$ai)
-                        Text(ai && OnDevice.available ? "업종이 불확실한 가맹점 이름만 기기에서 분석합니다." : "기본 규칙으로 분석합니다.").foregroundStyle(.secondary)
-                        Text("단축어에서 ‘어따씀 거래 등록’을 추가하고 알림 원문을 연결하세요. 원문은 수신함에 보관됩니다.")
-                        Text("목적이 불분명한 입금·출금과 이체는 소비 및 수입 합계에서 제외됩니다.")
+                        Text(ai && OnDevice.available ? String(localized: "settings.aiHint") : String(localized: "settings.rulesHint")).foregroundStyle(.secondary)
+                        Text(String(localized: "settings.shortcutHint"))
+                        Text(String(localized: "settings.totalsHint"))
                     }
-                }.navigationTitle("설정")
-            }.tabItem { Label("설정",systemImage:"gearshape") }.tag(4)
+                }.navigationTitle(String(localized: "tab.settings"))
+            }.tabItem { Label(String(localized: "tab.settings"),systemImage:"gearshape") }.tag(4)
         }
         .tint(.teal)
         .preferredColorScheme(scheme)
@@ -126,13 +140,13 @@ struct RootView: View {
         }
     }
     private var add: some View {
-        Button { draft = Draft() } label: { Label("거래 추가",systemImage:"plus") }
+        Button { draft = Draft() } label: { Label(String(localized: "editor.add"),systemImage:"plus") }
     }
     private var inboxView: some View {
         List {
-            Section("알림 한 건 붙여넣기") {
-                TextField("카드·은행 알림 원문",text:$input,axis:.vertical).lineLimit(2...6)
-                Button(busy ? "분석 중…" : "분석하고 등록") {
+            Section(String(localized: "inbox.paste")) {
+                TextField(String(localized: "inbox.placeholder"),text:$input,axis:.vertical).lineLimit(2...6)
+                Button(busy ? String(localized: "inbox.busy") : String(localized: "inbox.analyze")) {
                     busy = true
                     let raw = input
                     Task {
@@ -145,11 +159,11 @@ struct RootView: View {
                 }.disabled(busy || input.isEmpty)
                 if !status.isEmpty { Text(status).font(.caption) }
             }
-            Section("최근 알림") {
+            Section(String(localized: "inbox.recent")) {
                 ForEach(inbox) { item in
                     Button { draft = Draft(item) } label: {
                         VStack(alignment:.leading,spacing:6) {
-                            Text(item.type.isEmpty ? "확인 필요" : item.category == "미분류" ? "분류 필요" : "등록 완료")
+                            Text(item.type.isEmpty ? String(localized: "status.review") : item.category == "미분류" ? String(localized: "status.uncategorized") : String(localized: "status.saved"))
                                 .font(.caption.bold()).foregroundStyle(item.type.isEmpty ? Color.orange : Color.teal)
                             Text(item.raw ?? "").lineLimit(2)
                             Text(item.received.formatted()).font(.caption).foregroundStyle(.secondary)
@@ -172,7 +186,7 @@ struct TransactionLine: View {
             Spacer()
             VStack(alignment:.trailing) {
                 Text(price(row.amount,row.currency)).bold().monospacedDigit()
-                Text(row.kind.rawValue).font(.caption).foregroundStyle(.secondary)
+                Text(row.kind.displayName).font(.caption).foregroundStyle(.secondary)
             }.layoutPriority(1)
         }
     }

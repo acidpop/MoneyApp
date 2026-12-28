@@ -73,8 +73,8 @@ import Foundation
         try context.fetch(FetchDescriptor<Record>(predicate:#Predicate { $0.key == id })).first
     }
     func receive(_ raw: String, id: UUID = UUID(), now: Date = Date()) async throws -> String {
-        guard !Finance.ignore(raw), !raw.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else { return "등록 제외" }
-        guard try record(id) == nil else { return "이미 수신한 알림" }
+        guard !Finance.ignore(raw), !raw.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else { return String(localized: "status.excluded") }
+        guard try record(id) == nil else { return String(localized: "status.duplicate") }
         let r = Record(id:id, raw:raw, now:now)
         context.insert(r)
         try save()
@@ -82,16 +82,16 @@ import Foundation
     }
     func retry(_ r: Record) async throws -> String {
         let id = r.key
-        guard let raw = r.raw, r.type.isEmpty, processing.insert(id).inserted else { return "처리 중이거나 등록된 알림" }
+        guard let raw = r.raw, r.type.isEmpty, processing.insert(id).inserted else { return String(localized: "status.processing") }
         defer { processing.remove(id) }
-        guard var entry = Finance.parse(raw, at:r.received), Ledger.valid(entry) else { return "확인 필요" }
+        guard var entry = Finance.parse(raw, at:r.received), Ledger.valid(entry) else { return String(localized: "status.review") }
         if entry.category == "미분류", [.expense, .refund].contains(entry.kind),
            !["네이버페이","카카오페이","토스페이"].contains(entry.merchant) {
             entry.category = await OnDevice.classify(entry.merchant) ?? "미분류"
         }
-        guard let current = try record(id), current.type.isEmpty, current.raw == raw else { return "처리 중 변경됨" }
+        guard let current = try record(id), current.type.isEmpty, current.raw == raw else { return String(localized: "status.changed") }
         current.apply(entry)
         try save()
-        return entry.category == "미분류" ? "등록 완료 · 분류 필요" : "등록 완료"
+        return entry.category == "미분류" ? String(localized: "status.needsCategory") : String(localized: "status.saved")
     }
 }

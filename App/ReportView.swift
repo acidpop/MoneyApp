@@ -24,7 +24,7 @@ struct Period: View {
             let cal = Finance.calendar
             date = cal.date(byAdding:weekly ? .weekOfYear : .month,value:n,to:date) ?? date
         } label: { Image(systemName:n < 0 ? "chevron.left" : "chevron.right").frame(width:32,height:32) }
-        .buttonStyle(.bordered).buttonBorderShape(.circle).accessibilityLabel(n < 0 ? "이전" : "다음")
+        .buttonStyle(.bordered).buttonBorderShape(.circle).accessibilityLabel(n < 0 ? String(localized: "period.previous") : String(localized: "period.next"))
     }
 }
 
@@ -35,43 +35,57 @@ struct Report: View {
     @State private var unit = "KRW"
     private let colors: [Color] = [.teal,.indigo,.orange,.pink,.blue,.purple]
     @Environment(\.horizontalSizeClass) private var size
+    private var spendingTitle: String {
+        let calendar = Finance.calendar
+        let now = Date()
+        if weekly {
+            let current = calendar.dateInterval(of: .weekOfYear, for: now)
+            return current.map { date >= $0.start && date < $0.end } == true
+                ? String(localized: "dashboard.week.current") : String(localized: "dashboard.week.other")
+        }
+        if calendar.isDate(date, equalTo: now, toGranularity: .month) {
+            return String(localized: "dashboard.month.current")
+        }
+        let month = date.formatted(.dateTime.month(.wide))
+        return String.localizedStringWithFormat(String(localized: "dashboard.month.other"), month)
+    }
     var body: some View {
         let report = Spending(rows,unit:unit,date:date,weekly:weekly)
         ScrollView {
             VStack(spacing:16) {
                 HStack {
-                    Picker("기간",selection:$weekly) {
-                        Text("월간").tag(false)
-                        Text("주간").tag(true)
+                    Picker(String(localized: "period.title"),selection:$weekly) {
+                        Text(String(localized: "period.month")).tag(false)
+                        Text(String(localized: "period.week")).tag(true)
                     }.pickerStyle(.segmented).frame(maxWidth:180)
                     Spacer()
-                    Picker("통화",selection:$unit) {
+                    Picker(String(localized: "currency.title"),selection:$unit) {
                         Text("KRW").tag("KRW")
                         Text("USD").tag("USD")
                     }.pickerStyle(.segmented).frame(maxWidth:145)
                 }
                 Period(date:$date,weekly:weekly)
                 VStack(alignment:.leading,spacing:10) {
-                    Label("환불 반영 지출",systemImage:"wallet.bifold")
+                    Label(spendingTitle,systemImage:"wallet.bifold")
                     Text(price(report.total,unit)).font(.largeTitle.bold()).minimumScaleFactor(0.6).lineLimit(1)
                         .contentTransition(.numericText())
                     Divider().overlay(.white.opacity(0.3))
-                    HStack { Text("수입"); Spacer(); Text(price(report.income,unit)).bold() }
+                    HStack { Text(String(localized: "kind.income")); Spacer(); Text(price(report.income,unit)).bold() }
                 }.monospacedDigit().padding(22).foregroundStyle(.white)
                     .background(LinearGradient(colors:[Color(red:0.07,green:0.23,blue:0.28),Color(red:0.05,green:0.43,blue:0.42)],startPoint:.topLeading,endPoint:.bottomTrailing),in:RoundedRectangle(cornerRadius:24))
                 if report.groups.isEmpty {
-                    ContentUnavailableView("이 기간에 지출이 없어요",systemImage:"chart.bar",description:Text("통화나 기간을 바꾸거나 거래를 등록해 보세요."))
+                    ContentUnavailableView(String(localized: "dashboard.empty"),systemImage:"chart.bar",description:Text(String(localized: "dashboard.emptyHint")))
                 } else {
                     let layout = size == .regular ? AnyLayout(HStackLayout(alignment:.top,spacing:16)) : AnyLayout(VStackLayout(spacing:16))
                     layout {
                         GroupBox {
                             Chart(report.days) { p in
-                                BarMark(x:.value("날짜",p.id,unit:.day), y:.value("지출",NSDecimalNumber(decimal:p.value).doubleValue))
+                                BarMark(x:.value(String(localized: "chart.date"),p.id,unit:.day), y:.value(String(localized: "kind.expense"),NSDecimalNumber(decimal:p.value).doubleValue))
                                     .foregroundStyle(p.value < 0 ? Color.orange.gradient : Color.teal.gradient)
                                     .cornerRadius(4)
                             }.chartXAxis { AxisMarks(values:.stride(by:.day,count:weekly ? 1 : 5)) { AxisValueLabel(format:.dateTime.day()) } }
                                 .frame(height:190).padding(.top,16)
-                        } label: { Text("날짜별 소비 흐름") }.frame(maxWidth:.infinity)
+                        } label: { Text(String(localized: "chart.daily")) }.frame(maxWidth:.infinity)
                         GroupBox {
                             ForEach(report.groups.indices,id:\.self) { i in
                                 let g = report.groups[i]
@@ -82,7 +96,7 @@ struct Report: View {
                                     Text(price(g.amount,unit)).monospacedDigit().bold()
                                 }.font(.subheadline).padding(.top,10)
                             }
-                        } label: { Text("어디에 사용했을까요?") }.frame(maxWidth:.infinity)
+                        } label: { Text(String(localized: "chart.categories")) }.frame(maxWidth:.infinity)
                     }
                 }
             }.padding().frame(maxWidth:1000)
@@ -105,8 +119,8 @@ struct MonthView: View {
             VStack(alignment:.leading,spacing:14) {
                 Period(date:$date)
                 LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:3,alignment:.top),count:7),spacing:6) {
-                    ForEach(["일","월","화","수","목","금","토"],id:\.self) { day in
-                        Text(day).font(.caption.bold()).foregroundStyle(day == "일" ? Color.red : Color.secondary)
+                    ForEach(0..<7, id:\.self) { day in
+                        Text(Calendar.current.shortStandaloneWeekdaySymbols[day]).font(.caption.bold()).foregroundStyle(day == 0 ? Color.red : Color.secondary)
                     }
                     ForEach(0..<(offset+count),id:\.self) { i in
                         if i < offset { Color.clear.frame(height:1) }
@@ -122,7 +136,7 @@ struct MonthView: View {
                 Divider()
                 Text(date.formatted(.dateTime.month().day().weekday())).font(.headline)
                 let selected = days[cal.component(.day,from:date)] ?? []
-                if selected.isEmpty { Text("거래가 없어요").foregroundStyle(.secondary) }
+                if selected.isEmpty { Text(String(localized: "transactions.empty")).foregroundStyle(.secondary) }
                 ForEach(selected) { row in TransactionLine(row:row) }
             }.padding(.horizontal,10).frame(maxWidth:1000)
         }

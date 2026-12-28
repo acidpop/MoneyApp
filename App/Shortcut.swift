@@ -27,14 +27,14 @@ enum OnDevice {
 }
 
 struct ReceiveNotification: AppIntent {
-    static var title: LocalizedStringResource = "어따씀 거래 등록"
+    static var title: LocalizedStringResource = "shortcut.title"
     static var openAppWhenRun: Bool = false
-    @Parameter(title:"알림 원문") var message: String
-    @Parameter(title:"이벤트 UUID (선택)") var event: String?
+    @Parameter(title:"inbox.raw") var message: String
+    @Parameter(title:"shortcut.event") var event: String?
     @MainActor func perform() async throws -> some IntentResult & ReturnsValue<String> {
         var id = UUID()
         if let event, !event.isEmpty {
-            guard let parsed = UUID(uuidString:event) else { return .result(value:"UUID 형식 오류") }
+            guard let parsed = UUID(uuidString:event) else { return .result(value:String(localized: "shortcut.invalidUUID")) }
             id = parsed
         }
         let db = try Database.shared.get()
@@ -44,6 +44,6 @@ struct ReceiveNotification: AppIntent {
 }
 struct LedgerShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
-        AppShortcut(intent:ReceiveNotification(), phrases:["\(.applicationName)에 거래 등록"], shortTitle:"거래 등록", systemImageName:"plus.circle")
+        AppShortcut(intent:ReceiveNotification(), phrases:["\(.applicationName)에 거래 등록"], shortTitle:"editor.new", systemImageName:"plus.circle")
     }
 }
