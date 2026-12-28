@@ -1,0 +1,12 @@
+.build/
+build/
+.swiftpm/
+*.xcodeproj/
+*.xcuserstate
+.DS_Store
+.env
+*.p12
+*.mobileprovision
+*.p8
+*.ipa
+*.log

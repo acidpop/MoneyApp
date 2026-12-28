@@ -1,0 +1,19 @@
+name: MoneyApp
+options:
+  deploymentTarget:
+    iOS: '26.0'
+targets:
+  MoneyApp:
+    type: application
+    platform: iOS
+    sources: [App, Core]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.eoddasseum
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: 어따씀
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        SWIFT_VERSION: '5.0'
+        TARGETED_DEVICE_FAMILY: '1,2'
+    scheme:
+      testTargets: []
