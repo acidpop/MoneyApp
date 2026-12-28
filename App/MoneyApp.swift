@@ -85,7 +85,10 @@ struct RootView: View {
 struct AddView: View {
     @ObservedObject var store: Store
     @Environment(\.dismiss) private var dismiss
-    @State private var merchant = "", amount = "", currency = "KRW", category = "미분류"
+    @State private var merchant = ""
+    @State private var amount = ""
+    @State private var currency = "KRW"
+    @State private var category = "미분류"
     @State private var kind = Entry.Kind.expense
     @State private var date = Date()
     var entry: Entry { Entry(merchant: merchant, amount: Decimal(string: amount, locale: Locale(identifier: "en_US_POSIX")) ?? 0, currency: currency, date: date, category: category, kind: kind) }
