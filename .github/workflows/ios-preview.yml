@@ -1,6 +1,8 @@
 name: iOS Preview
 on:
   workflow_dispatch:
+  push:
+    branches: [feature/native-ledger-09]
 permissions:
   contents: read
 jobs:
@@ -44,6 +46,7 @@ jobs:
             xcrun simctl terminate "$DEVICE" "$BUNDLE" || true
             xcrun simctl launch "$DEVICE" "$BUNDLE" -AppleLanguages '(ko)' -AppleLocale ko_KR --preview-screen "$1"
             sleep 5
+            xcrun simctl spawn "$DEVICE" launchctl list | grep -F "$BUNDLE" | awk '$1 ~ /^[0-9]+$/ { seen=1 } END { exit !seen }'
             xcrun simctl io "$DEVICE" screenshot "screenshots/$2.png"
           }
           boot_device iPhone
@@ -51,10 +54,13 @@ jobs:
           capture transactions 02-transactions
           capture add 03-add-transaction
           capture settings 04-settings
+          capture calendar 07-calendar
+          capture inbox 08-inbox
           capture dark 05-dark-mode
           xcrun simctl shutdown "$DEVICE"
           boot_device iPad
           capture dashboard 06-ipad-dashboard
+          capture calendar 09-ipad-calendar
       - name: Upload previews and logs
         if: always()
         uses: actions/upload-artifact@v4

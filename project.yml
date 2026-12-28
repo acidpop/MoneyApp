@@ -16,4 +16,15 @@ targets:
         SWIFT_VERSION: '5.0'
         TARGETED_DEVICE_FAMILY: '1,2'
     scheme:
-      testTargets: []
+      testTargets: [MoneyAppTests]
+  MoneyAppTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests/AppTests]
+    dependencies:
+      - target: MoneyApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.eoddasseum.tests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: '5.0'

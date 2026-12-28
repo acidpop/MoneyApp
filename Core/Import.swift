@@ -1,8 +1,5 @@
 import Foundation
 
-extension Entry.Kind {
-    static var choices: [Self] { [.expense, .income, .refund, .pendingIn, .pendingOut, .transfer] }
-}
 
 enum Finance {
     static let categories = "식비 카페 배달 편의점 마트 쇼핑 생활용품 교통 자동차 주유충전 EV충전 주거 통신 공과금 의료 건강 교육 문화 여행 숙박 구독 디지털 의류 미용 반려동물 경조사 금융 기타 급여 상여 사업수입 이자 배당 기타수입 계좌이체 카드대금 환불 미분류".components(separatedBy: " ")

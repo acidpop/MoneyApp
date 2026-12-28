@@ -48,3 +48,24 @@ final class ImportTests: XCTestCase {
         XCTAssertEqual(Finance.category("이브이시스"),"EV충전")
     }
 }
+
+final class SpendingTests: XCTestCase {
+    func testSundayCrossesMonth() {
+        let c = Finance.calendar
+        let sunday = c.date(from:DateComponents(year:2026,month:12,day:27))!
+        let friday = c.date(byAdding:.day,value:5,to:sunday)!
+        let rows = [Entry(merchant:"A",amount:20,date:sunday),
+                    Entry(merchant:"B",amount:10,date:friday,kind:.refund),
+                    Entry(merchant:"C",amount:40,date:friday,kind:.income),
+                    Entry(merchant:"D",amount:50,date:friday,kind:.pendingOut),
+                    Entry(merchant:"E",amount:10,currency:"USD",date:friday),
+                    Entry(merchant:"F",amount:60,date:c.date(byAdding:.day,value:7,to:sunday)!)]
+        let week = Spending(rows,unit:"KRW",date:friday,weekly:true)
+        XCTAssertEqual(week.days.count,7)
+        XCTAssertEqual(week.days.first?.id,sunday)
+        XCTAssertEqual(week.total,10)
+        XCTAssertEqual(week.income,40)
+        XCTAssertEqual(week.groups.first?.amount,10)
+        XCTAssertEqual(Spending(rows,unit:"KRW",date:friday,weekly:false).total,50)
+    }
+}

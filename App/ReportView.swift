@@ -1,0 +1,145 @@
+import SwiftUI
+import Charts
+
+struct Period: View {
+    @Binding var date: Date
+    var weekly = false
+    private var label: String {
+        if weekly, let span = Finance.calendar.dateInterval(of:.weekOfYear,for:date) {
+            return span.start.formatted(.dateTime.month().day()) + " – " + span.end.addingTimeInterval(-1).formatted(.dateTime.month().day())
+        }
+        return date.formatted(.dateTime.year().month(.wide))
+    }
+    var body: some View {
+        HStack {
+            arrow(-1)
+            Spacer()
+            Button(label) { date = Date() }.font(.headline).foregroundStyle(.primary)
+            Spacer()
+            arrow(1)
+        }
+    }
+    func arrow(_ n:Int) -> some View {
+        Button {
+            let cal = Finance.calendar
+            date = cal.date(byAdding:weekly ? .weekOfYear : .month,value:n,to:date) ?? date
+        } label: { Image(systemName:n < 0 ? "chevron.left" : "chevron.right").frame(width:32,height:32) }
+        .buttonStyle(.bordered).buttonBorderShape(.circle).accessibilityLabel(n < 0 ? "이전" : "다음")
+    }
+}
+
+struct Report: View {
+    let rows: [Entry]
+    @State private var date = Date()
+    @State private var weekly = false
+    @State private var unit = "KRW"
+    private let colors: [Color] = [.teal,.indigo,.orange,.pink,.blue,.purple]
+    @Environment(\.horizontalSizeClass) private var size
+    var body: some View {
+        let report = Spending(rows,unit:unit,date:date,weekly:weekly)
+        ScrollView {
+            VStack(spacing:16) {
+                HStack {
+                    Picker("기간",selection:$weekly) {
+                        Text("월간").tag(false)
+                        Text("주간").tag(true)
+                    }.pickerStyle(.segmented).frame(maxWidth:180)
+                    Spacer()
+                    Picker("통화",selection:$unit) {
+                        Text("KRW").tag("KRW")
+                        Text("USD").tag("USD")
+                    }.pickerStyle(.segmented).frame(maxWidth:145)
+                }
+                Period(date:$date,weekly:weekly)
+                VStack(alignment:.leading,spacing:10) {
+                    Label("환불 반영 지출",systemImage:"wallet.bifold")
+                    Text(price(report.total,unit)).font(.largeTitle.bold()).minimumScaleFactor(0.6).lineLimit(1)
+                        .contentTransition(.numericText())
+                    Divider().overlay(.white.opacity(0.3))
+                    HStack { Text("수입"); Spacer(); Text(price(report.income,unit)).bold() }
+                }.monospacedDigit().padding(22).foregroundStyle(.white)
+                    .background(LinearGradient(colors:[Color(red:0.07,green:0.23,blue:0.28),Color(red:0.05,green:0.43,blue:0.42)],startPoint:.topLeading,endPoint:.bottomTrailing),in:RoundedRectangle(cornerRadius:24))
+                if report.groups.isEmpty {
+                    ContentUnavailableView("이 기간에 지출이 없어요",systemImage:"chart.bar",description:Text("통화나 기간을 바꾸거나 거래를 등록해 보세요."))
+                } else {
+                    let layout = size == .regular ? AnyLayout(HStackLayout(alignment:.top,spacing:16)) : AnyLayout(VStackLayout(spacing:16))
+                    layout {
+                        GroupBox {
+                            Chart(report.days) { p in
+                                BarMark(x:.value("날짜",p.id,unit:.day), y:.value("지출",NSDecimalNumber(decimal:p.value).doubleValue))
+                                    .foregroundStyle(p.value < 0 ? Color.orange.gradient : Color.teal.gradient)
+                                    .cornerRadius(4)
+                            }.chartXAxis { AxisMarks(values:.stride(by:.day,count:weekly ? 1 : 5)) { AxisValueLabel(format:.dateTime.day()) } }
+                                .frame(height:190).padding(.top,16)
+                        } label: { Text("날짜별 소비 흐름") }.frame(maxWidth:.infinity)
+                        GroupBox {
+                            ForEach(report.groups.indices,id:\.self) { i in
+                                let g = report.groups[i]
+                                HStack {
+                                    Circle().fill(colors[i % colors.count]).frame(width:9,height:9)
+                                    Text(g.name).lineLimit(1)
+                                    Spacer()
+                                    Text(price(g.amount,unit)).monospacedDigit().bold()
+                                }.font(.subheadline).padding(.top,10)
+                            }
+                        } label: { Text("어디에 사용했을까요?") }.frame(maxWidth:.infinity)
+                    }
+                }
+            }.padding().frame(maxWidth:1000)
+        }.background(Color(uiColor:.systemGroupedBackground))
+    }
+}
+
+struct MonthView: View {
+    let rows:[Entry]
+    let limit:Int
+    @State private var date = Date()
+    private let cal = Finance.calendar
+    var body: some View {
+        let month = Ledger.month(rows,date:date,calendar:cal)
+        let days = Dictionary(grouping:month) { cal.component(.day,from:$0.date) }
+        let start = cal.dateInterval(of:.month,for:date)!.start
+        let offset = cal.component(.weekday,from:start) - 1
+        let count = cal.range(of:.day,in:.month,for:start)!.count
+        ScrollView {
+            VStack(alignment:.leading,spacing:14) {
+                Period(date:$date)
+                LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:3,alignment:.top),count:7),spacing:6) {
+                    ForEach(["일","월","화","수","목","금","토"],id:\.self) { day in
+                        Text(day).font(.caption.bold()).foregroundStyle(day == "일" ? Color.red : Color.secondary)
+                    }
+                    ForEach(0..<(offset+count),id:\.self) { i in
+                        if i < offset { Color.clear.frame(height:1) }
+                        else {
+                            let n = i-offset+1
+                            let entries = (days[n] ?? []).filter { $0.spending != 0 }
+                            Button { date = cal.date(byAdding:.day,value:n-1,to:start) ?? date } label: {
+                                cell(n,entries)
+                            }.buttonStyle(.plain)
+                        }
+                    }
+                }
+                Divider()
+                Text(date.formatted(.dateTime.month().day().weekday())).font(.headline)
+                let selected = days[cal.component(.day,from:date)] ?? []
+                if selected.isEmpty { Text("거래가 없어요").foregroundStyle(.secondary) }
+                ForEach(selected) { row in TransactionLine(row:row) }
+            }.padding(.horizontal,10).frame(maxWidth:1000)
+        }
+    }
+    private func cell(_ day:Int,_ entries:[Entry]) -> some View {
+        let visible = limit == 0 ? entries.count : min(limit,entries.count)
+        return VStack(spacing:3) {
+            Text("\(day)").font(.caption.bold()).frame(height:23).frame(maxWidth:.infinity)
+                .background(day == cal.component(.day,from:date) ? Color.teal.opacity(0.23) : Color.clear,in:Capsule())
+            ForEach(entries.prefix(visible)) { e in
+                VStack(alignment:.leading,spacing:2) {
+                    Text(e.merchant).lineLimit(1)
+                    Text(price(e.spending,e.currency)).lineLimit(1).minimumScaleFactor(0.6).bold()
+                }.font(.caption2).padding(.vertical,4).padding(.leading,4).frame(maxWidth:.infinity,alignment:.leading)
+                    .background(.teal.opacity(0.08)).overlay(alignment:.leading) { Capsule().fill(e.spending < 0 ? Color.orange : Color.teal).frame(width:2) }
+            }
+            if visible < entries.count { Text("+\(entries.count-visible)").font(.caption2) }
+        }.frame(maxWidth:.infinity,minHeight:54,alignment:.top).contentShape(Rectangle())
+    }
+}
